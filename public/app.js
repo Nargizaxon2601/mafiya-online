@@ -50,6 +50,7 @@ import { net } from './net.js';
     don: { name: 'Don', cls: 'mafia', emoji: '🎩', icon: 'i-hat', desc: "Siz mafiya boshlig'isiz. Kechasi kimni yo'q qilishni siz hal qilasiz va Komissarni qidirasiz." },
     doctor: { name: 'Doktor', cls: 'doctor', emoji: '💉', icon: 'i-cross', desc: "Kechasi bir o'yinchini himoya qiling. Bir kishini ketma-ket ikki tun, o'zingizni esa faqat bir marta davolay olasiz." },
     commissar: { name: 'Komissar', cls: 'commissar', emoji: '🔍', icon: 'i-search', desc: "Kechasi bir o'yinchini tekshiring. Natijani faqat siz ko'rasiz. Mafiyani toping!" },
+    maniac: { name: 'Manyak', cls: 'maniac', emoji: '🔪', icon: 'i-target', desc: "Siz yolg'iz qotilsiz. Har tun bir kishini o'ldirasiz. Oxirgi ikki kishi ichida qolsangiz, yutasiz." },
     civilian: { name: 'Tinch aholi', cls: 'civilian', emoji: '👤', icon: 'i-users', desc: "Siz oddiy fuqarosiz. Kunduzi muhokama qiling va mafiyani ovoz berib chiqaring." },
   };
   const PHASE = {
@@ -233,7 +234,11 @@ import { net } from './net.js';
     $('#lobbyName').textContent = s.name;
     $('#lobbyCode').textContent = s.code;
     $('#lobbyMode').textContent = s.mode === 'fast' ? 'Tezkor' : 'Klassik';
-    $('#lobbyCount').textContent = `${s.players.length}/12`;
+    $('#lobbyCount').textContent = `${s.players.length}/${s.maxPlayers || 25}`;
+    const plan = s.rolePlan || {};
+    const order = ['don', 'mafia', 'maniac', 'doctor', 'commissar', 'civilian'];
+    $('#rolePlan').innerHTML = `<small class="muted">${s.players.length < 4 ? '4 kishi uchun' : s.players.length + ' kishi uchun'} rollar (odam qo'shilgan sari avtomatik o'zgaradi):</small><div class="plan">` +
+      order.filter((r) => plan[r]).map((r) => `<span class="plan-chip ${ROLE[r].cls}">${ROLE[r].emoji} ${ROLE[r].name}${plan[r] > 1 ? ' ×' + plan[r] : ''}</span>`).join('') + '</div>';
     $('#hostTools').hidden = !isHost;
     $('#waitHint').hidden = isHost;
     $$('#modeTabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === s.mode));
@@ -360,6 +365,7 @@ import { net } from './net.js';
       if (me.role === 'mafia' || me.role === 'don') return 'kill';
       if (me.role === 'doctor') return 'heal';
       if (me.role === 'commissar') return me.nightAction ? null : 'check';
+      if (me.role === 'maniac') return 'mkill';
     }
     if (s.phase === 'voting') return 'vote';
     return null;
@@ -369,7 +375,10 @@ import { net } from './net.js';
     const table = $('#table');
     table.querySelectorAll('.seat').forEach((el) => el.remove());
     const mobile = window.innerWidth < 640;
-    const pos = seatPositions(s.players.length, mobile);
+    const n = s.players.length;
+    const gridMode = n > 16 || (n > 12 && window.innerWidth < 900);
+    table.classList.toggle('grid', gridMode);
+    const pos = seatPositions(n, mobile);
     const kind = currentPickKind(s);
     const tally = (s.phase === 'verdict' && s.me && s.me.voteTally) || {};
     const myMafia = s.me && (s.me.role === 'mafia' || s.me.role === 'don');
@@ -380,8 +389,7 @@ import { net } from './net.js';
       const b = document.createElement('button');
       const pickable = kind && p.alive && canPick(s, kind, p);
       b.className = `seat ${p.alive ? '' : 'dead'} ${p.connected ? '' : 'offline'} ${p.id === playerId ? 'me' : ''} ${pickable ? 'pickable' : ''} ${sel[kind] === p.id ? 'picked' : ''}`;
-      b.style.left = pos[i].x + '%';
-      b.style.top = pos[i].y + '%';
+      if (!gridMode) { b.style.left = pos[i].x + '%'; b.style.top = pos[i].y + '%'; }
       const role = p.role ? ROLE[p.role] : null;
       b.innerHTML = `<div class="avatar" style="background:${colorOf(p.name)}">${esc(initials(p.name))}
           <span class="num">${p.seat}</span>
@@ -404,6 +412,7 @@ import { net } from './net.js';
     if (kind === 'heal') return p.id !== me.lastHealed && (p.id !== playerId || !me.selfHealUsed);
     if (kind === 'check') return p.id !== playerId && !(me.checks || []).some((c) => c.id === p.id);
     if (kind === 'vote') return p.id !== playerId;
+    if (kind === 'mkill') return p.id !== playerId;
     return false;
   }
 
@@ -418,7 +427,7 @@ import { net } from './net.js';
 
   function roleHead(role, title, sub) {
     const r = ROLE[role];
-    const c = r.cls === 'mafia' ? 'r-mafia' : 'r-' + r.cls;
+    const c = r.cls === 'mafia' || r.cls === 'maniac' ? 'r-mafia' : 'r-' + r.cls;
     return `<div class="role-head"><div class="r-ic ${c}">${icon(r.icon)}</div><div><h2 class="${r.cls}">${title}</h2><p class="sub">${sub}</p></div></div>`;
   }
 
@@ -455,6 +464,11 @@ import { net } from './net.js';
         h += pickGrid(s, 'heal');
         h += `<button class="btn green big" data-act="heal" ${sel.heal ? '' : 'disabled'}>${icon('i-shield')}Himoya qilish</button>`;
         if (me.nightAction) h += doneNote(`Himoyangiz ostida: <b>${esc(nameOf(me.nightAction))}</b>`);
+      } else if (me.role === 'maniac') {
+        h += roleHead('maniac', 'Manyak uchun', "Bu kecha o'ldirmoqchi bo'lgan o'yinchini tanlang. Siz hech kimga bog'liq emassiz.");
+        h += pickGrid(s, 'mkill');
+        h += `<button class="btn outline big" data-act="mkill" ${sel.mkill ? '' : 'disabled'}>${icon('i-target')}Tanlash</button>`;
+        if (me.nightAction) h += doneNote(`Tanlovingiz: <b>${esc(nameOf(me.nightAction))}</b>. O'zgartirishingiz mumkin.`);
       } else if (me.role === 'commissar') {
         h += roleHead('commissar', 'Komissar uchun', "Tekshirmoqchi bo'lgan o'yinchini tanlang.");
         if (me.nightAction) h += doneNote(`<b>${esc(nameOf(me.nightAction))}</b> tekshirilmoqda. Natija tong otganda chiqadi.`);
@@ -488,7 +502,7 @@ import { net } from './net.js';
       h = `<h2>${icon('i-flag')} Ovoz natijalari</h2><p class="sub">${esc(s.announcement ? s.announcement.text : '')}</p>
         <ul class="checks">${rows.map(([id, v]) => `<li>${avatar(nameOf(id), 'sm')}${esc(nameOf(id))} — ${v} ovoz</li>`).join('')}${t.skip ? `<li>O'tkazildi — ${t.skip}</li>` : ''}</ul>`;
     } else if (s.phase === 'ended') {
-      h = `<div class="sleep"><span class="big-ic">🏆</span>${s.winner === 'town' ? "Tinch aholi g'alaba qozondi!" : "Mafiya g'alaba qozondi!"}<br><br><button class="btn primary" data-open-end>Natijalarni ko'rish</button></div>`;
+      h = `<div class="sleep"><span class="big-ic">🏆</span>${s.winner === 'town' ? "Tinch aholi g'alaba qozondi!" : s.winner === 'maniac' ? "Manyak g'alaba qozondi!" : "Mafiya g'alaba qozondi!"}<br><br><button class="btn primary" data-open-end>Natijalarni ko'rish</button></div>`;
     }
     el.innerHTML = h;
   }
@@ -505,7 +519,7 @@ import { net } from './net.js';
     if (act === 'skip') { sel.vote = null; return emit('vote', { target: 'skip' }); }
     const res = await emit('night', { kind: act, target: sel[act] });
     if (res.ok) {
-      toast(act === 'kill' ? 'Tanlov qabul qilindi 🎯' : act === 'heal' ? 'Himoya qilindi 🛡️' : 'Tekshirilmoqda 🔍');
+      toast(act === 'kill' || act === 'mkill' ? 'Tanlov qabul qilindi 🎯' : act === 'heal' ? 'Himoya qilindi 🛡️' : 'Tekshirilmoqda 🔍');
     }
   });
   $('#myRoleMini').onclick = () => state && state.me && openRole(false);
@@ -576,9 +590,9 @@ import { net } from './net.js';
   // ------------------------------------------------------------ end
   function onEnded(s) {
     const me = s.me || {};
-    const myTeam = me.role === 'mafia' || me.role === 'don' ? 'mafia' : 'town';
+    const myTeam = me.role === 'mafia' || me.role === 'don' ? 'mafia' : me.role === 'maniac' ? 'maniac' : 'town';
     const won = me.role && myTeam === s.winner;
-    $('#endTitle').textContent = s.winner === 'town' ? "Tinch aholi g'alaba qozondi!" : "Mafiya g'alaba qozondi!";
+    $('#endTitle').textContent = s.winner === 'town' ? "Tinch aholi g'alaba qozondi!" : s.winner === 'maniac' ? "Manyak g'alaba qozondi!" : "Mafiya g'alaba qozondi!";
     $('#endMine').textContent = me.role ? (won ? "🎉 Siz yutdingiz! +50 XP" : "Bu safar yutqazdingiz. +15 XP") : '';
     $('#endRoles').innerHTML = s.players.map((p) => {
       const r = ROLE[p.role] || ROLE.civilian;

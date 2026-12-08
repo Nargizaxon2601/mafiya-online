@@ -2,14 +2,14 @@
 // knows every role. Other players receive their own personal view.
 
 export const MIN_PLAYERS = 4;
-export const MAX_PLAYERS = 12;
+export const MAX_PLAYERS = 25;
 
 const DURATIONS = {
   normal: { reveal: 10, night: 35, morning: 7, day: 90, voting: 30, verdict: 7 },
   fast: { reveal: 8, night: 25, morning: 5, day: 45, voting: 20, verdict: 5 },
 };
-const ROLE_NAMES = { mafia: 'Mafiya', don: 'Don', doctor: 'Doktor', commissar: 'Komissar', civilian: 'Tinch aholi' };
-const BOT_NAMES = ['Sardor', 'Malika', 'Dilnoza', 'Javohir', 'Asad', 'Dinora', 'Humoyun', 'Aziza', 'Sevinch', 'Bekzod', 'Jasur', 'Nodira'];
+const ROLE_NAMES = { mafia: 'Mafiya', don: 'Don', doctor: 'Doktor', commissar: 'Komissar', maniac: 'Manyak', civilian: 'Tinch aholi' };
+const BOT_NAMES = ['Sardor', 'Malika', 'Dilnoza', 'Javohir', 'Asad', 'Dinora', 'Humoyun', 'Aziza', 'Sevinch', 'Bekzod', 'Jasur', 'Nodira', 'Otabek', 'Zarina', 'Shoxrux', 'Madina', 'Bobur', 'Kamola', 'Rustam', 'Gulnoza', 'Ulug\'bek', 'Laylo', 'Doniyor', 'Feruza'];
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -19,13 +19,17 @@ function shuffle(arr) {
   }
   return a;
 }
+// How many of each role for n players (4..25). Grows automatically as people join.
+export function rolePlan(n) {
+  const mafiaTeam = n <= 5 ? 1 : n <= 8 ? 2 : n <= 12 ? 3 : n <= 16 ? 4 : n <= 20 ? 5 : 6;
+  const plan = { don: mafiaTeam >= 2 ? 1 : 0, mafia: mafiaTeam >= 2 ? mafiaTeam - 1 : 1, doctor: 1, commissar: 1, maniac: n >= 12 ? 1 : 0 };
+  plan.civilian = Math.max(0, n - plan.don - plan.mafia - plan.doctor - plan.commissar - plan.maniac);
+  return plan;
+}
 function rolesFor(n) {
+  const plan = rolePlan(n);
   const list = [];
-  if (n <= 5) list.push('mafia');
-  else if (n <= 8) list.push('don', 'mafia');
-  else list.push('don', 'mafia', 'mafia');
-  list.push('doctor', 'commissar');
-  while (list.length < n) list.push('civilian');
+  for (const [role, k] of Object.entries(plan)) for (let i = 0; i < k; i++) list.push(role);
   return shuffle(list);
 }
 const cleanName = (name) => String(name || '').replace(/[<>]/g, '').trim().slice(0, 16);
@@ -140,6 +144,8 @@ export class Engine {
         ready: room.phase === 'day' && p.alive ? !!(p.bot || room.ready[p.id]) : false,
       })),
       chat: room.chat.slice(-60),
+      rolePlan: room.phase === 'lobby' || room.phase === 'ended' ? rolePlan(Math.max(MIN_PLAYERS, room.players.length)) : rolePlan(room.players.length),
+      maxPlayers: MAX_PLAYERS,
       me: null,
     };
     if (me) {
@@ -266,6 +272,9 @@ export class Engine {
       if (top.length) target = top[Math.floor(Math.random() * top.length)];
     }
 
+    const maniac = this.alive().find((p) => p.role === 'maniac');
+    const maniacTarget = maniac ? r.night[maniac.id] || null : null;
+
     const doctor = this.alive().find((p) => p.role === 'doctor');
     const healed = doctor ? r.night[doctor.id] : null;
     if (doctor) {
@@ -282,13 +291,16 @@ export class Engine {
       if (t) don.checks.push({ night: r.day, id: t.id, name: t.name, commissar: t.role === 'commissar', don: true });
     }
 
-    const victim = target && this.find(target);
+    const targets = [...new Set([target, maniacTarget].filter(Boolean))];
+    const victims = targets.map((id) => this.find(id)).filter((v) => v && v.alive && v.id !== healed);
+    const saved = targets.includes(healed);
     let text;
-    if (victim && victim.alive && target !== healed) {
-      victim.alive = false;
-      text = `Tunda ${victim.name} o'ldirildi.`;
-      r.announcement = { type: 'killed', id: victim.id, name: victim.name, text };
-    } else if (victim && target === healed) {
+    if (victims.length) {
+      victims.forEach((v) => { v.alive = false; });
+      const names = victims.map((v) => v.name).join(' va ');
+      text = `Tunda ${names} o'ldirildi.` + (saved ? ' Doktor esa kimnidir qutqarib qoldi.' : '');
+      r.announcement = { type: 'killed', id: victims[0].id, name: names, text };
+    } else if (saved) {
       text = "Doktor kimnidir qutqarib qoldi! Bu tun hech kim o'lmadi.";
       r.announcement = { type: 'saved', text };
     } else {
@@ -330,13 +342,16 @@ export class Engine {
     const r = this.room;
     const a = this.alive();
     const m = a.filter(isMafia).length;
+    const maniacAlive = a.some((p) => p.role === 'maniac');
     let winner = null;
-    if (m === 0) winner = 'town';
-    else if (m >= a.length - m) winner = 'mafia';
+    if (maniacAlive && a.length <= 2) winner = 'maniac';
+    else if (m === 0 && !maniacAlive) winner = 'town';
+    else if (!maniacAlive && m >= a.length - m) winner = 'mafia';
+    else if (a.length === 0) winner = 'town';
     if (!winner) return false;
     r.winner = winner;
     r.announcement = null;
-    this.sys(winner === 'town' ? "Tinch aholi g'alaba qozondi!" : "Mafiya g'alaba qozondi!");
+    this.sys(winner === 'town' ? "Tinch aholi g'alaba qozondi!" : winner === 'maniac' ? "Manyak g'alaba qozondi!" : "Mafiya g'alaba qozondi!");
     this.setPhase('ended', 0);
     return true;
   }
@@ -359,6 +374,8 @@ export class Engine {
             if (opts.length) this.applyNight(b, 'heal', pick(opts).id);
           } else if (b.role === 'commissar' && others.length) {
             this.applyNight(b, 'check', pick(others).id);
+          } else if (b.role === 'maniac' && others.length) {
+            this.applyNight(b, 'mkill', pick(others).id);
           }
         } else if (phase === 'voting') {
           const opts = isMafia(b) ? others.filter((p) => !isMafia(p)) : others;
@@ -384,6 +401,9 @@ export class Engine {
       if (me.role !== 'doctor') return "Ruxsat yo'q";
       if (target.id === me.lastHealed) return "Bir odamni ketma-ket ikki tun davolab bo'lmaydi";
       if (target.id === me.id && me.selfHealUsed) return "O'zingizni faqat bir marta davolay olasiz";
+      r.night[me.id] = target.id;
+    } else if (kind === 'mkill') {
+      if (me.role !== 'maniac' || target.id === me.id) return "Ruxsat yo'q";
       r.night[me.id] = target.id;
     } else if (kind === 'check') {
       if (me.role !== 'commissar' || target.id === me.id) return "Ruxsat yo'q";

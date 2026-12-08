@@ -355,6 +355,18 @@ body.is-day .screen#screen-game .table-card { background: linear-gradient(180deg
 .net-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: #8a5a00; color: #fff; text-align: center; padding: 8px 12px; font-size: 13.5px; font-weight: 600; }
 .setup-note { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(245, 185, 66, 0.12); border: 1px solid #f5b94266; font-size: 13.5px; }
 
+.role-plan { margin-top: 10px; }
+.plan { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.plan-chip { font-size: 12.5px; padding: 4px 9px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line2); }
+.plan-chip.mafia, .plan-chip.maniac { color: #ff8080; border-color: #e0202a55; }
+.plan-chip.doctor { color: #4ade80; }
+.plan-chip.commissar { color: #60a5fa; }
+.reveal-list .maniac, .role-head h2.maniac { color: #ff9b5b; }
+.role-art.maniac .hatman { filter: drop-shadow(0 0 30px rgba(255, 140, 40, 0.9)); }
+.table.grid { aspect-ratio: auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 14px 6px; padding: 10px 0; }
+.table.grid::before, .table.grid .table-center { display: none; }
+.table.grid .seat { position: relative; transform: none; left: auto; top: auto; width: auto; }
+
 /* ---------- responsive */
 @media (max-width: 1200px) {
   .home-grid { grid-template-columns: 1fr 1fr; }

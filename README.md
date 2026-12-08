@@ -6,7 +6,7 @@ Serversiz ishlaydi: sayt **GitHub Pages**'da, real vaqt aloqasi bepul **Firebase
 ## Imkoniyatlar
 - Xona yaratish, kod yoki havola orqali qo'shilish
 - Avtomatik boshlovchi: rollarni maxfiy tarqatadi, tun/kun bosqichlarini boshqaradi
-- Rollar: **Mafiya, Don, Doktor, Komissar, Tinch aholi** (4–12 o'yinchi)
+- Rollar: **Mafiya, Don, Doktor, Komissar, Manyak, Tinch aholi** (4–25 o'yinchi, soniga qarab avtomatik taqsimlanadi)
 - Maxfiy rol kartasi, tungi harakatlar va ovoz berish har kimning o'z telefonida
 - Komissar va Don tekshiruv natijasi faqat o'ziga ko'rinadi
 - Bosqich taymerlari (Klassik / Tezkor), hamma tayyor bo'lsa erta o'tadi
