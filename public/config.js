@@ -10,7 +10,7 @@ window.MAFIYA_CONFIG = {
     appId: "1:619063061584:web:8795e9c5852a35eeb5b555"
   },
   telegram: {
-    bot: "",   // masalan: "MafiyaOnlineUzBot"
-    app: ""    // masalan: "play"  ->  https://t.me/MafiyaOnlineUzBot/play
+    bot: "MafiyaOnlineUzBot",
+    app: "play"  // https://t.me/MafiyaOnlineUzBot/play
   }
 };
