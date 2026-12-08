@@ -352,6 +352,9 @@ body.is-day .screen#screen-game .table-card { background: linear-gradient(180deg
 
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 99; background: #2a0d0f; border: 1px solid #e0202a; padding: 12px 18px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); max-width: 90vw; text-align: center; animation: fade 0.2s; }
 
+.net-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 60; background: #8a5a00; color: #fff; text-align: center; padding: 8px 12px; font-size: 13.5px; font-weight: 600; }
+.setup-note { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(245, 185, 66, 0.12); border: 1px solid #f5b94266; font-size: 13.5px; }
+
 /* ---------- responsive */
 @media (max-width: 1200px) {
   .home-grid { grid-template-columns: 1fr 1fr; }

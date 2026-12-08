@@ -1,18 +1,14 @@
 {
   "name": "mafiya-online",
-  "version": "1.0.0",
-  "description": "MafiyaOnline — real vaqtli onlayn Mafiya o'yini",
-  "main": "server.js",
+  "version": "2.0.0",
+  "private": true,
+  "description": "MafiyaOnline — real vaqtli onlayn Mafiya o'yini (GitHub Pages + Firebase)",
   "scripts": {
-    "start": "node server.js"
+    "build:firebase": "esbuild tools/firebase-entry.js --bundle --format=esm --minify --outfile=public/vendor/firebase.js",
+    "dev": "npx --yes http-server public -p 8080 -c-1"
   },
-  "author": "",
-  "license": "ISC",
-  "dependencies": {
-    "express": "^5.3.0",
-    "socket.io": "^4.8.4"
-  },
-  "engines": {
-    "node": ">=18"
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "firebase": "^13.4.0"
   }
 }

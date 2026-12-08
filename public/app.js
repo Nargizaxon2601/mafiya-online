@@ -1,4 +1,6 @@
 /* MafiyaOnline client */
+import { net } from './net.js';
+
 (() => {
   'use strict';
 
@@ -10,7 +12,9 @@
   // ------------------------------------------------------------ Telegram Mini App
   const tg = window.Telegram && window.Telegram.WebApp;
   const inTg = !!(tg && tg.initData);
-  const botUsername = (window.MAFIYA_CONFIG || {}).botUsername || null;
+  const tgCfg = (window.MAFIYA_CONFIG || {}).telegram || {};
+  const tgBot = String(tgCfg.bot || '').replace(/^@/, '');
+  const tgApp = String(tgCfg.app || '');
   let tgStartCode = null;
   if (inTg) {
     tg.ready();
@@ -26,13 +30,14 @@
     resolve(confirm(text));
   });
 
+  const EMU_Q = /[?&]emu=1/.test(location.search) ? '&emu=1' : '';
+
   // ------------------------------------------------------------ identity & stats
   const store = {
     get(k, d) { try { const v = localStorage.getItem('mafiya.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem('mafiya.' + k, JSON.stringify(v)); } catch {} },
   };
-  let playerId = store.get('pid');
-  if (!playerId) { playerId = 'p_' + Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('pid', playerId); }
+  let playerId = null; // Firebase anonymous user id, set on connect
 
   if (inTg && !store.get('name', '')) {
     const u = tg.initDataUnsafe.user || {};
@@ -96,7 +101,8 @@
   }
 
   // ------------------------------------------------------------ socket
-  const socket = io({ transports: ['websocket', 'polling'] });
+  const socket = net;
+  let everConnected = false;
   let state = null;
   let clockOffset = 0;
   let roomsCache = [];
@@ -116,19 +122,32 @@
   }
 
   socket.on('connect', () => {
+    playerId = net.id;
+    everConnected = true;
+    $('#netBanner').hidden = true;
     const code = store.get('room', null);
     if (code) emit('join', { code, playerId, name: store.get('name', '') }).then((r) => { if (r.error) { store.set('room', null); show('home'); } });
   });
-  socket.on('disconnect', () => toast('Aloqa uzildi. Qayta ulanmoqda...'));
+  socket.on('disconnect', () => { if (everConnected) { $('#netBanner').textContent = 'Aloqa uzildi. Qayta ulanmoqda...'; $('#netBanner').hidden = false; } });
+  socket.on('hostOffline', (off) => {
+    if (!everConnected) return;
+    $('#netBanner').textContent = "Xona egasi aloqada emas. U qaytguncha o'yin to'xtab turadi.";
+    $('#netBanner').hidden = !off || !state;
+  });
+  socket.on('error', (msg) => toast(msg, 5000));
+  socket.on('setupNeeded', () => {
+    $('#setupNote').hidden = false;
+    ['#createBtn', '#joinBtn'].forEach((b) => ($(b).disabled = true));
+  });
   socket.on('rooms', (list) => { roomsCache = list; renderRooms(); });
-  socket.on('kicked', () => { store.set('room', null); state = null; show('home'); toast('Siz xonadan chiqarildingiz'); });
+  socket.on('kicked', () => { store.set('room', null); state = null; $('#netBanner').hidden = true; show('home'); toast('Siz xonadan chiqarildingiz'); });
   socket.on('checkResult', (r) => showCheck(r));
   socket.on('state', (s) => {
     clockOffset = s.serverNow - Date.now();
     const prev = state;
     state = s;
     store.set('room', s.code);
-    if (history.replaceState && location.pathname !== '/r/' + s.code) history.replaceState(null, '', '/r/' + s.code);
+    if (!inTg && location.search !== '?room=' + s.code + EMU_Q) history.replaceState(null, '', location.pathname + '?room=' + s.code + EMU_Q);
     onState(prev, s);
   });
 
@@ -137,7 +156,7 @@
     $$('.screen').forEach((el) => el.classList.toggle('active', el.id === 'screen-' + name));
     if (name === 'home') {
       ['#roleOverlay', '#checkOverlay', '#endOverlay'].forEach((o) => ($(o).hidden = true));
-      if (location.pathname !== '/') history.replaceState(null, '', '/');
+      if (location.search !== (EMU_Q ? '?emu=1' : '')) history.replaceState(null, '', location.pathname + (EMU_Q ? '?emu=1' : ''));
       renderProfile();
     }
     window.scrollTo({ top: 0 });
@@ -207,8 +226,8 @@
   });
 
   // ------------------------------------------------------------ lobby
-  const webLink = () => `${location.origin}/r/${state.code}`;
-  const roomLink = () => (botUsername ? `https://t.me/${botUsername}?start=${state.code}` : webLink());
+  const webLink = () => `${location.origin}${location.pathname}?room=${state.code}`;
+  const roomLink = () => (tgBot && tgApp ? `https://t.me/${tgBot}/${tgApp}?startapp=${state.code}` : webLink());
   function renderLobby(s) {
     const isHost = s.hostId === playerId;
     $('#lobbyName').textContent = s.name;
@@ -591,7 +610,7 @@
     const act = a.dataset.action;
     if (act === 'leave') {
       const inGame = state && !['lobby', 'ended'].includes(state.phase) && state.me && state.me.alive;
-      const go = () => { socket.emit('leave'); store.set('room', null); state = null; show('home'); };
+      const go = () => { socket.emit('leave'); store.set('room', null); state = null; $('#netBanner').hidden = true; show('home'); };
       if (inGame) askConfirm("O'yin davom etmoqda. Rostdan chiqmoqchimisiz?").then((ok) => ok && go());
       else go();
     } else if (act === 'home') {
@@ -603,6 +622,8 @@
     }
   });
   window.addEventListener('resize', () => state && state.phase !== 'lobby' && renderTable(state));
+
+  if (/[?&]emu=1/.test(location.search)) window.__mafiya = { net, get state() { return state; } };
 
   // ------------------------------------------------------------ init
   $('#nameInput').value = store.get('name', '');

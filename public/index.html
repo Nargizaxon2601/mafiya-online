@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <!-- SVG symbols -->
@@ -71,6 +71,7 @@
           <p class="subtitle">Onlayn jamoaviy psixologik o'yin</p>
           <p class="tagline">Aql, mantiq va kuzatuvchanlik bahsi!</p>
 
+          <div class="setup-note" id="setupNote" hidden>⚙️ O'yin hali sozlanmagan: <b>config.js</b> fayliga Firebase ma'lumotlarini qo'shing (README'ga qarang).</div>
           <div class="join-box">
             <label class="field">
               <span>Ismingiz</span>
@@ -291,10 +292,10 @@
   </div>
 
   <div class="toast" id="toast" hidden></div>
+  <div class="net-banner" id="netBanner" hidden></div>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="/config.js"></script>
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
