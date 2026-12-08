@@ -27,8 +27,8 @@ Xona egasi sahifani yangilasa, o'yin saqlangan joyidan davom etadi. U xonadan ch
 5. **Project settings (⚙️) → General → Your apps → Web (</>)** → ilova nomi → **Register app**. Chiqqan `firebaseConfig` qiymatlarini `public/config.js` ga ko'chiring (`databaseURL` ham bo'lishi shart).
 
 ## 2. GitHub Pages
-**Settings → Pages → Source: GitHub Actions**. Har `main`ga push'dan so'ng sayt avtomatik yangilanadi:
-`https://<username>.github.io/mafiya-online/`
+**Settings → Pages → Source: Deploy from a branch → main / (root)**. Har `main`ga push'dan so'ng sayt avtomatik yangilanadi:
+`https://<username>.github.io/mafiya-online/` (ildizdagi `index.html` o'yinga, ya'ni `public/` ga yo'naltiradi).
 
 ## 3. Telegram Mini App (bot server kerak emas)
 1. [@BotFather](https://t.me/BotFather) → `/newbot` → nom va username.
