@@ -7,6 +7,25 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (id, cls = '') => `<svg class="${cls}"><use href="#${id}"/></svg>`;
 
+  // ------------------------------------------------------------ Telegram Mini App
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const inTg = !!(tg && tg.initData);
+  const botUsername = (window.MAFIYA_CONFIG || {}).botUsername || null;
+  let tgStartCode = null;
+  if (inTg) {
+    tg.ready();
+    tg.expand();
+    try { tg.setHeaderColor('#0b0707'); tg.setBackgroundColor('#0b0707'); } catch {}
+    document.documentElement.classList.add('tg');
+    const sp = String(tg.initDataUnsafe.start_param || '').toUpperCase();
+    if (/^[A-Z0-9]{4,6}$/.test(sp)) tgStartCode = sp;
+  }
+  const haptic = (type) => { try { if (inTg) tg.HapticFeedback.notificationOccurred(type); else if (navigator.vibrate) navigator.vibrate(60); } catch {} };
+  const askConfirm = (text) => new Promise((resolve) => {
+    if (inTg && tg.showConfirm) { try { return tg.showConfirm(text, (ok) => resolve(!!ok)); } catch {} }
+    resolve(confirm(text));
+  });
+
   // ------------------------------------------------------------ identity & stats
   const store = {
     get(k, d) { try { const v = localStorage.getItem('mafiya.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -14,6 +33,12 @@
   };
   let playerId = store.get('pid');
   if (!playerId) { playerId = 'p_' + Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('pid', playerId); }
+
+  if (inTg && !store.get('name', '')) {
+    const u = tg.initDataUnsafe.user || {};
+    const n = [u.first_name, u.last_name].filter(Boolean).join(' ').replace(/[<>]/g, '').trim().slice(0, 16);
+    if (n) store.set('name', n);
+  }
 
   const ROLE = {
     mafia: { name: 'Mafiya', cls: 'mafia', emoji: '🔫', icon: 'i-target', desc: "Siz mafiyasiz. Kechasi jamoangiz bilan bir o'yinchini yo'q qiling. Kunduzi o'zingizni oshkor qilmang." },
@@ -182,7 +207,8 @@
   });
 
   // ------------------------------------------------------------ lobby
-  const roomLink = () => `${location.origin}/r/${state.code}`;
+  const webLink = () => `${location.origin}/r/${state.code}`;
+  const roomLink = () => (botUsername ? `https://t.me/${botUsername}?start=${state.code}` : webLink());
   function renderLobby(s) {
     const isHost = s.hostId === playerId;
     $('#lobbyName').textContent = s.name;
@@ -213,6 +239,7 @@
   };
   $('#shareBtn').onclick = async () => {
     const data = { title: 'MafiyaOnline', text: `Mafiya o'yiniga qo'shiling! Kod: ${state.code}`, url: roomLink() };
+    if (inTg) { tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(data.url)}&text=${encodeURIComponent(data.text)}`); return; }
     if (navigator.share) { try { await navigator.share(data); } catch {} }
     else $('#copyLinkBtn').click();
   };
@@ -493,7 +520,7 @@
     $('#roleBar').style.width = '100%';
     $('#roleOverlay').hidden = false;
     clearInterval(roleTimer);
-    if (navigator.vibrate) navigator.vibrate(60);
+    haptic('warning');
   }
   function closeRole() { clearInterval(roleTimer); $('#roleOverlay').hidden = true; }
   $('#revealBtn').onclick = () => {
@@ -520,7 +547,7 @@
     $('#checkResult').className = 'check-result ' + (bad ? 'bad' : 'good');
     $('#checkResult').innerHTML = `<span class="dot">${icon(bad ? 'i-x' : 'i-check')}</span>${esc(label)}`;
     $('#checkOverlay').hidden = false;
-    if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+    haptic('success');
   }
   document.addEventListener('click', (e) => {
     const c = e.target.closest('[data-close]');
@@ -564,11 +591,9 @@
     const act = a.dataset.action;
     if (act === 'leave') {
       const inGame = state && !['lobby', 'ended'].includes(state.phase) && state.me && state.me.alive;
-      if (inGame && !confirm("O'yin davom etmoqda. Rostdan chiqmoqchimisiz?")) return;
-      socket.emit('leave');
-      store.set('room', null);
-      state = null;
-      show('home');
+      const go = () => { socket.emit('leave'); store.set('room', null); state = null; show('home'); };
+      if (inGame) askConfirm("O'yin davom etmoqda. Rostdan chiqmoqchimisiz?").then((ok) => ok && go());
+      else go();
     } else if (act === 'home') {
       if (state) { const el = $('#screen-' + (state.phase === 'lobby' ? 'lobby' : 'game')); if (el.classList.contains('active')) return; }
       show('home');
@@ -582,7 +607,7 @@
   // ------------------------------------------------------------ init
   $('#nameInput').value = store.get('name', '');
   renderProfile();
-  const m = location.pathname.match(/^\/r\/([A-Za-z0-9]{4,6})/) || location.search.match(/[?&]room=([A-Za-z0-9]{4,6})/);
+  const m = (tgStartCode && [null, tgStartCode]) || location.pathname.match(/^\/r\/([A-Za-z0-9]{4,6})/) || location.search.match(/[?&]room=([A-Za-z0-9]{4,6})/);
   if (m) {
     const code = m[1].toUpperCase();
     $('#codeInput').value = code;

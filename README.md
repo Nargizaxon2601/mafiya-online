@@ -36,5 +36,20 @@ npm start
 
 > Bepul rejada server 15 daqiqa ishlatilmasa uxlaydi; birinchi ochilishda ~30 soniya kutish mumkin.
 
+## Telegram Mini App
+O'yin Telegram ichida ham ochiladi (oddiy brauzerda ham ishlashda davom etadi).
+
+1. Telegram'da [@BotFather](https://t.me/BotFather) ga `/newbot` yozing, botga nom va username bering. U bergan **token**ni saqlang.
+2. Render'da xizmatning **Environment** bo'limiga `BOT_TOKEN` = token qo'shing va saqlang (xizmat qayta ishga tushadi).
+3. Tamom: server o'zi webhook, menyu tugmasi ("O'ynash") va buyruqlarni sozlaydi.
+
+Ishlashi:
+- Botga `/start` yozilsa, o'yinni ochadigan tugma keladi. Pastki menyuda ham "O'ynash" tugmasi bor.
+- O'yinchi ismi Telegram profilidan olinadi.
+- Xonadagi **Ulashish** tugmasi `https://t.me/<bot>?start=KOD` taklif havolasini Telegram chatlariga yuboradi. Do'st uni bossa, bot to'g'ridan-to'g'ri shu xonaga kirish tugmasini beradi.
+- Guruhda `/play` yozilsa, bot o'ynash tugmasini yuboradi.
+
+`PUBLIC_URL` ixtiyoriy: Render'da manzil avtomatik aniqlanadi (`RENDER_EXTERNAL_URL`). Lokal ishga tushirishda bot long polling bilan ishlaydi.
+
 ## Texnologiyalar
 Node.js, Express, Socket.io, oddiy HTML/CSS/JS (freymvorksiz).
