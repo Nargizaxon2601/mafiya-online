@@ -74,7 +74,7 @@
           <div class="setup-note" id="setupNote" hidden>⚙️ O'yin hali sozlanmagan: <b>config.js</b> fayliga Firebase ma'lumotlarini qo'shing (README'ga qarang).</div>
           <div class="join-box">
             <label class="field">
-              <span>Ismingiz</span>
+              <span>Ismingiz yoki nikingiz</span>
               <input id="nameInput" maxlength="16" placeholder="Masalan: Sardor" autocomplete="nickname" />
             </label>
             <div class="row gap">
@@ -225,6 +225,7 @@
         <div class="tabs small" id="chatTabs">
           <button class="tab active" data-chan="public">Umumiy chat</button>
           <button class="tab mafia-tab" data-chan="mafia" hidden><svg><use href="#i-lock"/></svg>Mafiya chati</button>
+          <button class="tab ghost-tab" data-chan="ghost" hidden>👻 Arvohlar chati</button>
         </div>
         <div class="chat-log" id="gameChat"></div>
         <form class="chat-form" id="gameChatForm" data-channel="public"><input maxlength="300" placeholder="Xabar yozing..." /><button class="btn primary sm">Yuborish</button></form>
@@ -259,6 +260,22 @@
             <button class="btn outline" id="hideRoleBtn"><svg><use href="#i-hidden"/></svg>Berkitish</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="nickOverlay" hidden>
+    <div class="modal nick-modal">
+      <h2><svg class="ic red"><use href="#i-hat"/></svg>Xonaga kirish</h2>
+      <p class="muted">Xona kodi: <b class="code-sm" id="nickCode">-----</b></p>
+      <label class="field">
+        <span>O'yindagi nikingiz</span>
+        <input id="nickInput" maxlength="16" placeholder="Masalan: Qora mushuk" autocomplete="off" />
+      </label>
+      <small class="muted">Haqiqiy ismingiz shart emas, istalgan taxallusni yozing.</small>
+      <div class="row gap mt">
+        <button class="btn ghost" id="nickCancelBtn">Bekor qilish</button>
+        <button class="btn primary grow" id="nickJoinBtn"><svg><use href="#i-play"/></svg>Kirish</button>
       </div>
     </div>
   </div>

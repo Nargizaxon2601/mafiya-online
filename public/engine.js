@@ -64,6 +64,7 @@ export class Engine {
       players: [{ id: hostId, name: n, alive: true, role: null, connected: true }],
       chat: [],
       mafiaChat: [],
+      ghostChat: [],
       night: {},
       votes: {},
       ready: {},
@@ -83,6 +84,8 @@ export class Engine {
   sys(text) { this.room.chat.push({ sys: true, text, t: Date.now() }); this.trim(); }
   trim() {
     if (this.room.chat.length > 150) this.room.chat.splice(0, this.room.chat.length - 150);
+    if (!this.room.ghostChat) this.room.ghostChat = [];
+    if (this.room.ghostChat.length > 150) this.room.ghostChat.splice(0, this.room.ghostChat.length - 150);
     if (this.room.mafiaChat.length > 150) this.room.mafiaChat.splice(0, this.room.mafiaChat.length - 150);
   }
 
@@ -167,6 +170,7 @@ export class Engine {
       if (room.phase === 'voting') mine.vote = room.votes[me.id] || null;
       if (room.phase === 'verdict') mine.voteTally = room.lastTally;
       if (isMafia(me) || ended) mine.mafiaChat = room.mafiaChat.slice(-60);
+      if ((!me.alive && room.phase !== 'lobby') || ended) mine.ghostChat = (room.ghostChat || []).slice(-60);
       view.me = mine;
     }
     return view;
@@ -204,6 +208,7 @@ export class Engine {
     r.winner = null;
     r.chat = [];
     r.mafiaChat = [];
+    r.ghostChat = [];
     r.announcement = null;
     this.sys("O'yin boshlandi! Rollar maxfiy tarqatildi.");
     this.setPhase('reveal', this.d.reveal);
@@ -528,6 +533,7 @@ export class Engine {
         r.winner = null;
         r.chat = [];
         r.mafiaChat = [];
+        r.ghostChat = [];
         this.sys("Yangi o'yin uchun xona tayyor.");
         this.setPhase('lobby', 0);
         return { ok: true };
@@ -554,7 +560,11 @@ export class Engine {
         const text = String(data.text || '').trim().slice(0, 300);
         if (!text) return fail('Bo\'sh xabar');
         const msg = { from: me.name, id: me.id, text, t: Date.now() };
-        if (data.channel === 'mafia') {
+        if (data.channel === 'ghost') {
+          if (me.alive || r.phase === 'lobby' || r.phase === 'ended') return fail("Bu chat faqat o'yindan chiqqanlar uchun");
+          if (!r.ghostChat) r.ghostChat = [];
+          r.ghostChat.push(msg);
+        } else if (data.channel === 'mafia') {
           if (!isMafia(me) || !me.alive) return fail("Ruxsat yo'q");
           r.mafiaChat.push(msg);
         } else {

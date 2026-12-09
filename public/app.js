@@ -109,6 +109,7 @@ import { net } from './net.js';
   let roomsCache = [];
   let roomFilter = 'all';
   let chatChannel = 'public';
+  let ghostAutoSwitched = false;
   let sel = {};          // local selections per action
   let selKey = '';       // phase key the selections belong to
   let lastRevealKey = store.get('revealKey', '');
@@ -208,7 +209,7 @@ import { net } from './net.js';
     if (!name) return;
     code = String(code || '').toUpperCase().trim();
     if (code.length < 4) return toast('Xona kodini kiriting');
-    await emit('join', { code, name, playerId });
+    return emit('join', { code, name, playerId });
   }
 
   $('#createBtn').onclick = async () => {
@@ -295,16 +296,23 @@ import { net } from './net.js';
   function renderGameChat(s) {
     const me = s.me;
     const canMafia = me && (me.role === 'mafia' || me.role === 'don');
+    const canGhost = me && (s.phase === 'ended' || (!me.alive && s.phase !== 'lobby'));
     $('#chatTabs .mafia-tab').hidden = !canMafia;
-    if (!canMafia) chatChannel = 'public';
+    $('#chatTabs .ghost-tab').hidden = !canGhost;
+    if (chatChannel === 'mafia' && !canMafia) chatChannel = 'public';
+    if (chatChannel === 'ghost' && !canGhost) chatChannel = 'public';
+    if (me && !me.alive && s.phase !== 'ended' && !ghostAutoSwitched) { ghostAutoSwitched = true; chatChannel = 'ghost'; }
+    if (me && me.alive) ghostAutoSwitched = false;
     $$('#chatTabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.chan === chatChannel));
     const card = $('.game-chat');
     card.classList.toggle('mafia-mode', chatChannel === 'mafia');
-    renderChat($('#gameChat'), chatChannel === 'mafia' ? me.mafiaChat : s.chat);
+    card.classList.toggle('ghost-mode', chatChannel === 'ghost');
+    renderChat($('#gameChat'), chatChannel === 'mafia' ? me.mafiaChat : chatChannel === 'ghost' ? me.ghostChat : s.chat);
     const form = $('#gameChatForm');
     const input = form.querySelector('input');
     let disabled = false; let ph = 'Xabar yozing...';
-    if (me && !me.alive && s.phase !== 'ended') { disabled = true; ph = "Siz o'yindan chiqdingiz"; }
+    if (chatChannel === 'ghost') { disabled = s.phase === 'ended'; ph = s.phase === 'ended' ? "O'yin tugadi" : "Faqat o'yindan chiqqanlar ko'radi 👻"; }
+    else if (me && !me.alive && s.phase !== 'ended') { disabled = true; ph = "Siz o'yindan chiqdingiz. Arvohlar chatida yozing 👻"; }
     else if (chatChannel === 'public' && (s.phase === 'night' || s.phase === 'reveal')) { disabled = true; ph = 'Tunda umumiy chat yopiq 🌙'; }
     else if (chatChannel === 'mafia') ph = 'Faqat mafiya ko\'radi...';
     form.classList.toggle('disabled', disabled);
@@ -439,7 +447,7 @@ import { net } from './net.js';
     const nameOf = (id) => (s.players.find((p) => p.id === id) || {}).name || '';
     let h = '';
     if (!s.me) h = `<div class="sleep"><span class="big-ic">👀</span>Siz kuzatuvchisiz.</div>`;
-    else if (!me.alive && s.phase !== 'ended') h = `<div class="sleep"><span class="big-ic">🪦</span><b>Siz o'yindan chiqdingiz.</b><br>O'yinni kuzatishingiz mumkin, lekin gapira olmaysiz.</div>`;
+    else if (!me.alive && s.phase !== 'ended') h = `<div class="sleep"><span class="big-ic">👻</span><b>Siz o'yindan chiqdingiz.</b><br>O'yinni kuzatishingiz mumkin. Tiriklar bilan gaplasha olmaysiz, lekin <b>Arvohlar chati</b>da boshqa chiqqanlar bilan suhbatlashishingiz mumkin.</div>`;
     else if (s.phase === 'reveal') h = `<div class="sleep"><span class="big-ic">🎭</span>Rollar tarqatildi. Tez orada birinchi tun boshlanadi...<br><br><button class="btn outline" data-open-role>${icon('i-eye')}Rolni ko'rish</button></div>`;
     else if (s.phase === 'night') {
       h = `<h3 class="row gap">${icon('i-lock', 'red')} Maxfiy harakatlar <small class="muted">(rolga qarab ko'rinadi)</small></h3>`;
@@ -639,6 +647,27 @@ import { net } from './net.js';
 
   if (/[?&]emu=1/.test(location.search)) window.__mafiya = { net, get state() { return state; } };
 
+  // ------------------------------------------------------------ nickname prompt (joining by link)
+  function openNick(code) {
+    $('#nickCode').textContent = code;
+    $('#nickInput').value = store.get('name', '') || $('#nameInput').value || '';
+    $('#nickOverlay').hidden = false;
+    setTimeout(() => $('#nickInput').focus(), 100);
+  }
+  async function nickJoin() {
+    const name = $('#nickInput').value.trim();
+    if (!name) { toast('Nik kiriting'); return $('#nickInput').focus(); }
+    if (!playerId) { toast('Ulanmoqda, biroz kuting...'); return; }
+    $('#nameInput').value = name;
+    $('#nickJoinBtn').disabled = true;
+    const res = await join($('#nickCode').textContent);
+    $('#nickJoinBtn').disabled = false;
+    if (res && res.ok) $('#nickOverlay').hidden = true;
+  }
+  $('#nickJoinBtn').onclick = nickJoin;
+  $('#nickInput').addEventListener('keydown', (e) => e.key === 'Enter' && nickJoin());
+  $('#nickCancelBtn').onclick = () => { $('#nickOverlay').hidden = true; };
+
   // ------------------------------------------------------------ init
   $('#nameInput').value = store.get('name', '');
   renderProfile();
@@ -646,9 +675,6 @@ import { net } from './net.js';
   if (m) {
     const code = m[1].toUpperCase();
     $('#codeInput').value = code;
-    if (store.get('room', null) !== code) {
-      if (store.get('name', '')) socket.once('connect', () => setTimeout(() => !state && join(code), 300));
-      else { toast("Ismingizni kiriting va «Qo'shilish»ni bosing"); $('#nameInput').focus(); }
-    }
+    if (store.get('room', null) !== code) openNick(code);
   }
 })();

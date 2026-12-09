@@ -367,6 +367,11 @@ body.is-day .screen#screen-game .table-card { background: linear-gradient(180deg
 .table.grid::before, .table.grid .table-center { display: none; }
 .table.grid .seat { position: relative; transform: none; left: auto; top: auto; width: auto; }
 
+.ghost-mode .chat-log { background: rgba(120, 140, 200, 0.08); border-radius: 10px; }
+.nick-modal { display: flex; flex-direction: column; gap: 12px; }
+.nick-modal p { margin: 0; }
+.code-sm { letter-spacing: 3px; color: #fff; }
+
 /* ---------- responsive */
 @media (max-width: 1200px) {
   .home-grid { grid-template-columns: 1fr 1fr; }
